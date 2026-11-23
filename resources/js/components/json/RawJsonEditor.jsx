@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { JsonEditor, githubDarkTheme } from 'json-edit-react';
+import { JsonEditor } from "json-edit-react";
+import { githubDarkTheme } from "@json-edit-react/themes";
 import { compileTreeToPayload, treeHasFiles } from '../../helpers/request';
 import { hydrateFormTreeFromJson } from '../../helpers/schema';
 import { btnSm } from '../../constants';

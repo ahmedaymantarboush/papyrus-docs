@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { JsonEditor, githubDarkTheme } from 'json-edit-react';
+import { JsonEditor } from 'json-edit-react';
+import { githubDarkTheme } from '@json-edit-react/themes';
 import DynamicField from '../form/DynamicField';
 import { inputCls, btnSm } from '../../constants';
 import { copyToClipboard } from '../../helpers/clipboard';

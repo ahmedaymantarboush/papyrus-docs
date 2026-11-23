@@ -125,7 +125,7 @@ class ConstraintExtractor
             // We need to handle the full original rule since it may contain pipe chars
             if (str_starts_with($r, 'regex:')) {
                 // Use the original (non-lowercased) rule for pattern preservation
-                $original = is_scalar($rule) ? trim((string) $rule) : '';
+                $original = trim((string) $rule);
                 $constraints['pattern'] = substr($original, 6); // Everything after "regex:"
                 continue;
             }

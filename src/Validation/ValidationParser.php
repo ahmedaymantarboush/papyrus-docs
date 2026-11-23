@@ -127,7 +127,7 @@ class ValidationParser
                     if (method_exists($rule, '__toString')) {
                         try {
                             $normalized[] = (string) $rule;
-                        } catch (\Throwable $e) { // @phpstan-ignore catch.neverThrown (__toString CAN throw)
+                        } catch (\Throwable $e) {
                             // __toString() can fail (e.g. Enum with unloadable class)
                             $normalized[] = get_class($rule);
                         }

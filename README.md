@@ -8,8 +8,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/packagist/v/ahmedtarboush/papyrus-docs?style=flat-square&label=packagist&color=f59e0b" alt="Packagist Version">
-  <img src="https://img.shields.io/badge/PHP-8.1%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.1+">
-  <img src="https://img.shields.io/badge/Laravel-10%20|%2011%20|%2012-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.2+">
+  <img src="https://img.shields.io/badge/Laravel-10%20|%2011%20|%2012%20|%2013-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel">
   <img src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React">
   <img src="https://img.shields.io/packagist/l/ahmedtarboush/papyrus-docs?style=flat-square" alt="License">
 </p>
@@ -40,7 +40,7 @@ Papyrus Docs is an **enterprise-grade API documentation and playground** that li
 
 - **🧠 Exhaustive Validation Engine** — Parses every Laravel 12 rule: `required`, `nullable`, `min`, `max`, `regex`, `between`, `confirmed`, `dimensions`, conditional rules (`required_if`, `prohibited_unless`), and more.
 - **🔍 Dynamic Type Discovery** — Rules like `uuid`, `ulid`, `ip`, `mac_address` are dynamically registered as custom types with format-specific UI hints.
-- **📋 Enum & Options Extraction** — Automatically extracts `in:a,b,c`, `Rule::in()`, and PHP 8.1+ Enum cases into selectable dropdowns.
+- **📋 Enum & Options Extraction** — Automatically extracts `in:a,b,c`, `Rule::in()`, and PHP Enum cases into selectable dropdowns.
 - **🔄 Two-Way Sync** — Edit payload via Visual Form or Raw JSON — changes sync bidirectionally with a file-guard safety mechanism.
 - **☑️ Postman Checkbox** — Toggle individual fields on/off. Disabled fields are excluded from the request but preserved in state.
 - **✏️ Inline Key Editor** — Click any key to rename it. Add/remove custom properties dynamically.

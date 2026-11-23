@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { JsonEditor, githubLightTheme, githubDarkTheme } from 'json-edit-react';
+import { JsonEditor } from 'json-edit-react';
+import { githubLightTheme, githubDarkTheme } from '@json-edit-react/themes';
 import { copyToClipboard } from '../../helpers/clipboard';
 
 export default function RouteResponses({ responses }) {
