@@ -109,7 +109,24 @@ class MigrationIndex
 
         $nameArg = AstValue::arg($base, 0);
         $column = $nameArg !== null ? AstValue::string($nameArg) : null;
+
         if ($column === null) {
+            // id(), timestamps() and friends name their own columns.
+            $implicit = self::IMPLICIT_NAMES[$type] ?? null;
+            if ($implicit === null) {
+                return;
+            }
+
+            foreach ((array) $implicit as $implicitName) {
+                $this->columns[$table][$implicitName] = [
+                    'type'        => $known['type'],
+                    'nullable'    => $type === 'softDeletes' || $type === 'softDeletesTz',
+                    'enum'        => [],
+                    'format'      => $known['format'],
+                    'description' => null,
+                ];
+            }
+
             return;
         }
 
@@ -149,10 +166,28 @@ class MigrationIndex
         ];
     }
 
+    /** @var array<string, string|string[]> */
+    protected const IMPLICIT_NAMES = [
+        'id'              => 'id',
+        'increments'      => 'id',
+        'bigIncrements'   => 'id',
+        'mediumIncrements' => 'id',
+        'smallIncrements' => 'id',
+        'tinyIncrements'  => 'id',
+        'timestamps'      => ['created_at', 'updated_at'],
+        'timestampsTz'    => ['created_at', 'updated_at'],
+        'softDeletes'     => 'deleted_at',
+        'softDeletesTz'   => 'deleted_at',
+        'rememberToken'   => 'remember_token',
+    ];
+
     /** @var array<string, array{type: string, format: ?string}> */
     protected const COLUMN_TYPES = [
         'id'                  => ['type' => 'integer', 'format' => null],
         'increments'          => ['type' => 'integer', 'format' => null],
+        'mediumIncrements'    => ['type' => 'integer', 'format' => null],
+        'smallIncrements'     => ['type' => 'integer', 'format' => null],
+        'tinyIncrements'      => ['type' => 'integer', 'format' => null],
         'bigIncrements'       => ['type' => 'integer', 'format' => null],
         'integer'             => ['type' => 'integer', 'format' => null],
         'tinyInteger'         => ['type' => 'integer', 'format' => null],
@@ -197,5 +232,7 @@ class MigrationIndex
         'timestampsTz'        => ['type' => 'string', 'format' => 'date-time'],
         'softDeletes'         => ['type' => 'string', 'format' => 'date-time'],
         'binary'              => ['type' => 'string', 'format' => 'binary'],
+        'softDeletesTz'       => ['type' => 'string', 'format' => 'date-time'],
+        'rememberToken'       => ['type' => 'string', 'format' => null],
     ];
 }

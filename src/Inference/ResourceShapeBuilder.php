@@ -234,11 +234,16 @@ class ResourceShapeBuilder
             $method = $expr->name instanceof Node\Identifier ? $expr->name->toString() : null;
 
             if ($class !== null && $method !== null && $this->isResource($class)) {
+                $argument = AstValue::arg($expr, 0);
+
                 if ($method === 'collection') {
-                    return Shape::arrayOf($this->build($class, null, $context['stack'] ?? []));
+                    return $this->withCondition(
+                        Shape::arrayOf($this->build($class, null, $context['stack'] ?? [])),
+                        $argument,
+                    );
                 }
                 if (in_array($method, ['make', 'toArray'], true)) {
-                    return $this->build($class, null, $context['stack'] ?? []);
+                    return $this->withCondition($this->build($class, null, $context['stack'] ?? []), $argument);
                 }
             }
         }
@@ -246,7 +251,10 @@ class ResourceShapeBuilder
         if ($expr instanceof Expr\New_) {
             $class = AstValue::className($expr->class);
             if ($class !== null && $this->isResource($class)) {
-                return $this->build($class, null, $context['stack'] ?? []);
+                return $this->withCondition(
+                    $this->build($class, null, $context['stack'] ?? []),
+                    AstValue::arg($expr, 0),
+                );
             }
             if ($class !== null && class_exists($class) && is_subclass_of($class, \Illuminate\Database\Eloquent\Model::class)) {
                 return $this->models->shape($class);
@@ -297,10 +305,34 @@ class ResourceShapeBuilder
         return null;
     }
 
+    /**
+     * A nested resource is only present when its own argument is present, e.g.
+     * `new UserResource($this->whenLoaded('user'))`.
+     */
+    protected function withCondition(Shape $shape, ?Node $argument): Shape
+    {
+        if ($argument === null || ! $argument instanceof Expr\MethodCall || ! $argument->name instanceof Node\Identifier) {
+            return $shape;
+        }
+
+        $helperName = $argument->name->toString();
+        $helper = strtolower($helperName);
+        if (! in_array($helper, ['whenloaded', 'whenhas', 'when', 'whennotnull'], true)) {
+            return $shape;
+        }
+
+        $value = AstValue::arg($argument, 0);
+        $shape = clone $shape;
+        $shape->optional = true;
+        $shape->condition = $helperName . '(' . ($value !== null ? $this->describe($value) : '?') . ')';
+
+        return $shape;
+    }
+
     protected function conditionalShape(Expr\MethodCall $call, array $context, string $helper): Shape
     {
         $argument = AstValue::arg($call, 0);
-        $condition = $helper . '(' . ($argument !== null ? $this->describe($argument) : '?') . ')';
+        $condition = $call->name->toString() . '(' . ($argument !== null ? $this->describe($argument) : '?') . ')';
 
         $value = match ($helper) {
             'whenLoaded', 'whenHas' => AstValue::arg($call, 1),

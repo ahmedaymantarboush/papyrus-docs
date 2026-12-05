@@ -37,6 +37,15 @@ class MiddlewareResolver
 
     public function __construct(?Router $router = null)
     {
+        // Middleware aliases and groups are registered on the router when the
+        // HTTP kernel is constructed, so resolve it first: in a console
+        // context (artisan export, papyrus:cache) the router is still empty.
+        try {
+            app(\Illuminate\Contracts\Http\Kernel::class);
+        } catch (\Throwable $e) {
+            // Not every container has an HTTP kernel bound; carry on.
+        }
+
         $router ??= app('router');
         $this->aliases = $router->getMiddleware();
         $this->groups = $router->getMiddlewareGroups();
@@ -101,11 +110,16 @@ class MiddlewareResolver
      * @param  array<string, string>  $classes
      * @return array<int, array{class: string, confidence: Confidence, detail: string}>
      */
-    public function codes(array $classes): array
+    public function codes(array $classes, bool $hasParameters = true): array
     {
         $codes = [];
 
         foreach ($classes as $class => $entry) {
+            // SubstituteBindings only answers 404 when there is something to bind.
+            if (! $hasParameters && strcasecmp($class, \Illuminate\Routing\Middleware\SubstituteBindings::class) === 0) {
+                continue;
+            }
+
             foreach (self::KNOWN_CODES as $known => $code) {
                 if (strcasecmp($known, $class) === 0) {
                     $codes[$code][] = [

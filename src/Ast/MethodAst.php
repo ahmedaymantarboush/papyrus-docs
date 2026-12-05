@@ -117,10 +117,14 @@ class MethodAst
         }
     }
 
-    /** @return Node\Stmt\Throw_[] */
+    /**
+     * Throw expressions (throw is an expression since PHP 8).
+     *
+     * @return Node\Expr\Throw_[]
+     */
     public function throws(): array
     {
-        return $this->findInstanceOf(Node\Stmt\Throw_::class);
+        return $this->findInstanceOf(Node\Expr\Throw_::class);
     }
 
     /** All call expressions in the method. */

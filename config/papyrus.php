@@ -41,6 +41,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Vendor Routes
+    |--------------------------------------------------------------------------
+    |
+    | When false (the default) routes whose controller lives in vendor/ are
+    | left out of the docs: framework health checks and package endpoints are
+    | not the application's API. Set to true to document them too.
+    |
+    */
+
+    'include_vendor_routes' => env('PAPYRUS_INCLUDE_VENDOR_ROUTES', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | URL Path
     |--------------------------------------------------------------------------
     |

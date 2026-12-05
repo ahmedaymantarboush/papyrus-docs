@@ -164,6 +164,22 @@ class PapyrusGenerator
         return $payload;
     }
 
+    /** Whether a class lives in vendor/ (framework or package code). */
+    protected function isVendorClass(string $class): bool
+    {
+        if (! class_exists($class)) {
+            return false;
+        }
+
+        try {
+            $file = (new \ReflectionClass($class))->getFileName();
+        } catch (\ReflectionException $e) {
+            return false;
+        }
+
+        return $file !== false && str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR);
+    }
+
     /**
      * Path parameters with a real type instead of always "string".
      *
@@ -506,6 +522,13 @@ class PapyrusGenerator
             if (! $route) return false;
 
             $uri = $route->uri;
+
+            // Framework and package routes are not the application's API.
+            if (! config('papyrus.include_vendor_routes', false)
+                && ! empty($route->controllerNamespace)
+                && $this->isVendorClass($route->controllerNamespace)) {
+                return false;
+            }
 
             // Prefix filter: only include routes starting with the configured prefix
             if ($prefix && ! str_starts_with($uri, $prefix)) return false;

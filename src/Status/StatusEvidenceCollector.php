@@ -14,7 +14,7 @@ use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Stmt\Throw_;
+
 
 /**
  * StatusEvidenceCollector — every status code a route can answer with, and the
@@ -43,7 +43,7 @@ class StatusEvidenceCollector
         return array_merge(
             $ast ? $this->fromSource($ast) : [],
             $this->fromMiddleware($route),
-            $this->fromHandler(),
+            $this->fromHandler($ast),
             $this->fromDocBlock($doc),
             $this->fromRequestShape($route, $reflection),
         );
@@ -58,7 +58,20 @@ class StatusEvidenceCollector
     {
         $evidence = [];
 
+        // `response()->json(...)` — the inner response() is not a response of
+        // its own, so it must not contribute a 200.
+        $consumed = [];
+        foreach ($ast->methodCalls('json', 'noContent', 'download', 'streamDownload', 'file') as $call) {
+            if ($call instanceof MethodCall && $call->var instanceof FuncCall) {
+                $consumed[spl_object_id($call->var)] = true;
+            }
+        }
+
         foreach ($ast->calls() as $call) {
+            if (isset($consumed[spl_object_id($call)])) {
+                continue;
+            }
+
             $found = $this->statusesFromCall($call);
             foreach ($found as [$code, $detail]) {
                 $evidence[] = new Evidence(
@@ -183,7 +196,7 @@ class StatusEvidenceCollector
                 }
             }
 
-            if ($name === 'noContent') {
+            if ($name === 'nocontent') {
                 $status = AstValue::arg($call, 0);
                 $code = $status !== null ? AstValue::int($status) : null;
                 $found[] = [$code ?? 204, 'noContent() answers ' . ($code ?? 204)];
@@ -201,7 +214,7 @@ class StatusEvidenceCollector
                 }
             }
 
-            if ($name === 'noContent') {
+            if ($name === 'nocontent') {
                 $status = AstValue::arg($call, 0);
                 $code = $status !== null ? AstValue::int($status) : null;
                 $found[] = [$code ?? 204, class_basename((string) $class) . '::noContent() answers ' . ($code ?? 204)];
@@ -235,8 +248,12 @@ class StatusEvidenceCollector
         return is_a($class, \Symfony\Component\HttpFoundation\Response::class, true);
     }
 
-    protected function thrownClass(Throw_ $throw): ?string
+    protected function thrownClass(Node $throw): ?string
     {
+        if (! $throw instanceof \PhpParser\Node\Expr\Throw_) {
+            return null;
+        }
+
         $expr = $throw->expr;
         if ($expr instanceof New_) {
             return AstValue::className($expr->class);
@@ -255,7 +272,7 @@ class StatusEvidenceCollector
         $classes = $this->middleware->expand($route->gatherMiddleware());
         $evidence = [];
 
-        foreach ($this->middleware->codes($classes) as $code => $entries) {
+        foreach ($this->middleware->codes($classes, $route->parameterNames() !== []) as $code => $entries) {
             foreach ($entries as $entry) {
                 $evidence[] = new Evidence(
                     source: 'middleware',
@@ -271,15 +288,25 @@ class StatusEvidenceCollector
     }
 
     /**
-     * Codes the application's exception handler produces.
+     * Codes the application's exception handler produces, for the exceptions
+     * this route can actually raise. A handler mapping is not evidence that
+     * every route in the app answers with that code.
      *
      * @return Evidence[]
      */
-    protected function fromHandler(): array
+    protected function fromHandler(?MethodAst $ast): array
     {
         $evidence = [];
 
+        if ($ast === null) {
+            return $evidence;
+        }
+
         foreach ($this->handlers->mappings() as $exception => $mapping) {
+            if (! $this->canRaise($ast, $exception)) {
+                continue;
+            }
+
             $evidence[] = new Evidence(
                 source: 'handler',
                 detail: class_basename($exception) . ' is rendered as ' . $mapping['code'] . ' by the exception handler',
@@ -290,6 +317,88 @@ class StatusEvidenceCollector
         }
 
         return $evidence;
+    }
+
+    /**
+     * Whether this method can raise an exception the handler maps.
+     *
+     * Direct throws count, and so does one hop into an application class the
+     * method calls (a service that throws the exception).
+     */
+    protected function canRaise(MethodAst $ast, string $exceptionClass): bool
+    {
+        foreach ($ast->throws() as $throw) {
+            $class = $this->thrownClass($throw);
+            if ($class !== null && $this->isSameOrSubclass($class, $exceptionClass)) {
+                return true;
+            }
+        }
+
+        foreach ($ast->calls() as $call) {
+            $class = $this->calledClass($call);
+            if ($class === null || ! $this->isApplicationClass($class)) {
+                continue;
+            }
+
+            $method = $call instanceof \PhpParser\Node\Expr\MethodCall || $call instanceof \PhpParser\Node\Expr\StaticCall
+                ? ($call->name instanceof Node\Identifier ? $call->name->toString() : null)
+                : '__construct';
+
+            if ($method === null) {
+                continue;
+            }
+
+            $callee = $this->index->method($class, $method);
+            if ($callee === null) {
+                continue;
+            }
+
+            foreach ($callee->throws() as $throw) {
+                $thrown = $this->thrownClass($throw);
+                if ($thrown !== null && $this->isSameOrSubclass($thrown, $exceptionClass)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    protected function calledClass(Node $call): ?string
+    {
+        if ($call instanceof StaticCall) {
+            return AstValue::className($call->class);
+        }
+
+        if ($call instanceof New_) {
+            return AstValue::className($call->class);
+        }
+
+        return null;
+    }
+
+    protected function isSameOrSubclass(string $class, string $parent): bool
+    {
+        if (class_exists($class) && class_exists($parent)) {
+            return is_a($class, $parent, true);
+        }
+
+        return class_basename($class) === class_basename($parent);
+    }
+
+    protected function isApplicationClass(string $class): bool
+    {
+        if (! class_exists($class)) {
+            return false;
+        }
+
+        try {
+            $file = (new \ReflectionClass($class))->getFileName();
+        } catch (\ReflectionException $e) {
+            return false;
+        }
+
+        return $file !== false && ! str_contains($file, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR);
     }
 
     /**

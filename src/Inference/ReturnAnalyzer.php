@@ -153,7 +153,7 @@ class ReturnAnalyzer
                 return $this->jsonFact($data, $code ?? 200, $code !== null, $variables, 'response()->json(...)', $location);
             }
 
-            if ($name === 'noContent') {
+            if ($name === 'nocontent') {
                 $status = AstValue::arg($expr, 0);
                 $code = $status !== null ? AstValue::int($status) : 204;
 

@@ -78,6 +78,12 @@ class AstValue
             && $expr->name instanceof Node\Identifier) {
             $class = self::className($expr->class);
             $const = $expr->name->toString();
+
+            // Foo::class is a string, which keeps cast maps and Rule::enum()
+            // readable.
+            if ($const === 'class' && $class !== null) {
+                return ['known' => true, 'value' => $class];
+            }
             if ($class && defined($class . '::' . $const)) {
                 return ['known' => true, 'value' => constant($class . '::' . $const)];
             }
