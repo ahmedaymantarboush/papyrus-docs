@@ -47,6 +47,11 @@ class RuleController
         return ['ok' => true];
     }
 
+    public function doxygenOnly()
+    {
+        return ['ok' => true];
+    }
+
     public function resourceShape()
     {
         return new FixturePostResource(FixturePost::first());

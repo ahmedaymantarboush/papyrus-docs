@@ -248,7 +248,22 @@ class PapyrusGenerator
     {
         $key = $reflection->getDeclaringClass()->getName() . '::' . $reflection->getName();
 
-        return $this->docs[$key] ??= $this->docParser->parse($reflection->getDocComment() ?: null);
+        if (isset($this->docs[$key])) {
+            return $this->docs[$key];
+        }
+
+        $doc = $this->docParser->parse($reflection->getDocComment() ?: null);
+
+        // Doxygen is a second source: it fills in when the method has no
+        // docblock of its own. A real docblock always wins.
+        if ($doc->isEmpty()) {
+            $doxygen = app(\AhmedTarboush\PapyrusDocs\Docs\DoxygenSource::class);
+            if ($doxygen->enabled()) {
+                $doc = $doxygen->for($reflection->getDeclaringClass()->getName(), $reflection->getName()) ?? $doc;
+            }
+        }
+
+        return $this->docs[$key] = $doc;
     }
 
     /**

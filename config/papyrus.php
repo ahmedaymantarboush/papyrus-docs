@@ -54,6 +54,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Doxygen XML
+    |--------------------------------------------------------------------------
+    |
+    | Path to a directory of Doxygen XML output. When set, methods with no
+    | docblock of their own take their documentation from Doxygen, using the
+    | same directives as a docblock (@papyrus-status, @papyrus-response, ...).
+    | Add the ALIASES from `DoxygenSource::aliasesSnippet()` to your Doxyfile so
+    | the commands reach the XML.
+    |
+    */
+
+    'doxygen' => [
+        'path' => env('PAPYRUS_DOXYGEN_PATH'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Scan Cache
     |--------------------------------------------------------------------------
     |

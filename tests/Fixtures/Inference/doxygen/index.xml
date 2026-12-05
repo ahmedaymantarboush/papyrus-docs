@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygen version="1.9.8">
+  <compounddef id="class_rule_controller" kind="class" language="PHP">
+    <compoundname>AhmedTarboush\PapyrusDocs\Tests\Fixtures\Inference\RuleController</compoundname>
+    <sectiondef kind="public-func">
+      <memberdef kind="function" id="doxygenOnly" prot="public" static="no">
+        <type>array</type>
+        <name>doxygenOnly</name>
+        <briefdescription><para>Builds a report from the C++ core.</para></briefdescription>
+        <detaileddescription>
+          <para>Detailed Doxygen description.</para>
+          <para>\papyrus-status 202</para>
+          <para>\papyrus-description Report build accepted by the core</para>
+        </detaileddescription>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>
