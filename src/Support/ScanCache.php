@@ -41,10 +41,7 @@ class ScanCache
         $parts = [];
 
         foreach ($this->directories() as $directory) {
-            $files = glob(rtrim($directory, '/') . '/*.php') ?: [];
-            sort($files);
-
-            foreach ($files as $file) {
+            foreach ($this->filesIn($directory) as $file) {
                 $parts[] = $file . ':' . @filemtime($file) . ':' . @filesize($file);
             }
         }
@@ -55,6 +52,29 @@ class ScanCache
         $parts[] = 'config:' . md5(json_encode($config) ?: '');
 
         return md5(implode('|', $parts));
+    }
+
+    /**
+     * Every PHP file under a directory, recursively and in a stable order.
+     *
+     * @return string[]
+     */
+    protected function filesIn(string $directory): array
+    {
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $file) {
+            if ($file->isFile() && $file->getExtension() === 'php') {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        sort($files);
+
+        return $files;
     }
 
     /** @return string[] */
@@ -73,6 +93,10 @@ class ScanCache
             $candidates[] = base_path('bootstrap');
             $candidates[] = base_path('database/migrations');
         }
+
+        // The package's own parser is part of the input too: a new version of
+        // Papyrus changes what the same source scans to.
+        $candidates[] = dirname(__DIR__);
 
         return array_values(array_unique(array_filter($candidates, fn ($path) => is_string($path) && is_dir($path))));
     }

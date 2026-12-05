@@ -187,3 +187,26 @@ The types come from the migration columns and the model casts, the required list
 - The evidence attribution lines (for example `formrequest:StoreUserRequest::authorize() can deny`) live in the scan output, not in the UI. They are quoted above from `schema.json`; the screenshots alone would not prove the source of a code.
 - A screenshot proves what one route shows at one moment. Behaviour that depends on running the app (a 403 that depends on the current user, a 429 that depends on request volume) is described, not exercised: the docs describe what the code can answer with, and the demo app was not driven through those paths.
 - The Postman collection and the OpenAPI document are generated from the same scan, so they are not independent confirmations of each other.
+
+## 7. The docs say where the documentation came from
+
+![Show a user, Documentation source: docblock](images/07-doc-source-attribution.png)
+
+Each endpoint now names its documentation source. When that source is Doxygen, the same panel carries the Doxyfile ALIASES snippet, because without them the Papyrus directives never reach the XML.
+
+Exported scan, for a method documented by Doxygen:
+
+```json
+{
+  "docSource": "doxygen",
+  "doxygenAliases": "ALIASES += papyrus-status{1}=\"\\\\papyrus-status \\\\1\"\nALIASES += papyrus-response{1}=\"\\\\papyrus-response \\\\1\"\n..."
+}
+```
+
+and for a method documented by its docblock:
+
+```json
+{ "docSource": "docblock", "doxygenAliases": null }
+```
+
+The screenshot shows the docblock case in the demo app, which has no Doxygen XML configured; the Doxygen case is covered by tests (`DocSource` renders the alias lines, and the scan marks the route as `doxygen`).

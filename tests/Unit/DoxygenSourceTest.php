@@ -45,7 +45,21 @@ it('lets a method with no docblock take its documentation from Doxygen', functio
         ->first(fn ($route) => $route->uri === 'doxygen-only');
 
     expect($route)->not->toBeNull()
-        ->and(array_keys($route->responses))->toContain(202);
+        ->and(array_keys($route->responses))->toContain(202)
+        ->and($route->docSource)->toBe('doxygen')
+        ->and($route->doxygenAliases)->toContain('ALIASES += papyrus-status');
+});
+
+it('marks a docblock-documented route as coming from the docblock', function () {
+    app('router')->get('/docblock-source', [RuleController::class, 'docOverrides']);
+
+    $schema = (new PapyrusGenerator())->scan(fresh: true);
+    $route = collect($schema)->flatMap(fn ($group) => $group['routes'])
+        ->first(fn ($route) => $route->uri === 'docblock-source');
+
+    expect($route)->not->toBeNull()
+        ->and($route->docSource)->toBe('docblock')
+        ->and($route->doxygenAliases)->toBeNull();
 });
 
 it('never lets Doxygen override a real docblock', function () {

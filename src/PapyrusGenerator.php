@@ -154,6 +154,10 @@ class PapyrusGenerator
             'pathParams'          => $this->pathParameters($route, $reflection),
             'responses'           => $inference['responses']->toArray(),
             'components'          => $inference['responses']->components(),
+            'docSource'           => $doc->source,
+            'doxygenAliases'      => $doc->source === 'doxygen'
+                ? app(\AhmedTarboush\PapyrusDocs\Docs\DoxygenSource::class)->aliasesSnippet()
+                : null,
         ];
 
         if ($inference['overridden']) {

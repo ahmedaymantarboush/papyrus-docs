@@ -3,6 +3,7 @@ import MethodBadge from '../common/MethodBadge';
 import DynamicField from '../form/DynamicField';
 import RawJsonEditor from '../json/RawJsonEditor';
 import RouteResponses from './RouteResponses';
+import DocSource from './DocSource';
 import { copyToClipboard } from '../../helpers/clipboard';
 import { inputCls, pathParams, rid, btnSm } from '../../constants';
 
@@ -44,6 +45,8 @@ export default function DocSection({ route, formTree, setFormTree, queryTree, se
                     )}
                 </button>
             </div>
+
+            <DocSource route={route} />
 
             {/* URL box */}
             <div className="mb-10 group relative">

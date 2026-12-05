@@ -105,3 +105,14 @@ it('changes its fingerprint when the papyrus config changes', function () {
 
     expect($cache->fingerprint())->not->toBe($first);
 });
+
+it('fingerprints the package source, not only the application', function () {
+    $cache = new ScanCache();
+    $method = (new ReflectionClass($cache))->getMethod('directories');
+    $method->setAccessible(true);
+    $directories = $method->invoke($cache);
+
+    $packageSrc = realpath(dirname(__DIR__, 2) . '/src');
+
+    expect(array_map('realpath', $directories))->toContain($packageSrc);
+});
