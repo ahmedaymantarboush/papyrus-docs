@@ -3,27 +3,31 @@
 namespace AhmedTarboush\PapyrusDocs\Exporters;
 
 /**
- * OpenApiGenerator — Converts the Papyrus internal schema into
- * a valid OpenAPI 3.0 JSON specification.
+ * OpenApiGenerator — converts the scanned schema into an OpenAPI 3.0 document.
  *
- * Uses config('papyrus.open_api') for:
- *   - title, description, version, document_version
- *   - license, server_url
- *   - security scheme
- *   - default responses
- *   - delete_with_body, exclude_http_methods
+ * The exporter consumes the responses the scan actually inferred: the real
+ * success code, one content entry per code with its own schema, named
+ * components behind $ref, enums and required lists from the shapes, and the
+ * provenance the scan recorded (confidence, inferred / not inferred).
+ *
+ * config('papyrus.open_api.responses') is only a fallback for routes that have
+ * no responses at all; it no longer overwrites what the scan found.
  */
 class OpenApiGenerator
 {
+    /** @var array<string, int> */
+    protected array $usedOperationIds = [];
+
     /**
-     * Generate a complete OpenAPI 3.0 specification.
-     *
      * @param  mixed  $schema  The grouped routes collection from PapyrusGenerator::scan()
-     * @return array  OpenAPI 3.0 spec array
      */
     public function generate($schema): array
     {
         $cfg = config('papyrus.open_api', []);
+        $this->usedOperationIds = [];
+
+        $components = [];
+        $paths = $this->buildPaths($schema, $cfg, $components);
 
         $spec = [
             'openapi' => $cfg['version'] ?? '3.0.0',
@@ -38,59 +42,69 @@ class OpenApiGenerator
             'servers' => [
                 ['url' => $cfg['server_url'] ?? config('app.url', 'http://localhost')],
             ],
-            'paths'      => $this->buildPaths($schema, $cfg),
-            'components' => $this->buildComponents($cfg),
+            'paths' => $paths,
         ];
 
-        // Apply security globally if configured
         $secType = $cfg['security']['type'] ?? 'bearer';
         if ($secType) {
             $spec['security'] = [['papyrus_auth' => []]];
+        }
+
+        $spec['components'] = $this->buildComponents($cfg);
+
+        $schemas = array_filter($components);
+        if ($schemas !== []) {
+            $spec['components']['schemas'] = $schemas;
         }
 
         return $spec;
     }
 
     /**
-     * Build OpenAPI paths from grouped schema.
+     * @param  array<string, array>  $components  collected $ref schemas, by name
      */
-    protected function buildPaths($schema, array $cfg): array
+    protected function buildPaths($schema, array $cfg, array &$components): array
     {
         $paths = [];
         $excludeMethods = array_map('strtolower', $cfg['exclude_http_methods'] ?? []);
         $deleteWithBody = $cfg['delete_with_body'] ?? false;
-        $defaultResponses = $cfg['responses'] ?? [];
 
         foreach ($schema as $group) {
-            $groupName = is_array($group) ? ($group['name'] ?? 'General') : (is_object($group) ? ($group->name ?? 'General') : 'General');
-            $routes = is_array($group) ? ($group['routes'] ?? []) : (is_object($group) ? ($group->routes ?? []) : []);
+            $groupName = $this->value($group, 'name', 'General');
+            $routes = $this->value($group, 'routes', []);
 
             foreach ($routes as $route) {
-                foreach ($route->methods as $method) {
-                    $m = strtolower($method);
-                    if (in_array($m, $excludeMethods)) continue;
-                    if ($m === 'head') continue; // HEAD is implicit with GET
+                $methods = $this->value($route, 'methods', ['GET']);
 
-                    $uri = '/' . ltrim($route->uri, '/');
+                foreach ($methods as $method) {
+                    $m = strtolower((string) $method);
+                    if ($m === 'head' || in_array($m, $excludeMethods, true)) {
+                        continue;
+                    }
 
-                    // Convert Laravel {param} to OpenAPI {param}
-                    $uri = preg_replace('/\{(\w+)\?\}/', '{$1}', $uri);
+                    $uri = $this->normalizeUri($this->value($route, 'uri', ''));
 
                     $operation = [
                         'tags'        => [$groupName],
-                        'summary'     => $route->title ?? '',
-                        'description' => $route->description ?? '',
-                        'operationId' => $this->operationId($m, $route->uri),
-                        'parameters'  => $this->extractPathParams($route->uri),
-                        'responses'   => $this->buildResponses($route, $defaultResponses),
+                        'summary'     => $this->value($route, 'title', ''),
+                        'description' => $this->value($route, 'description', ''),
+                        'operationId' => $this->operationId($m, $this->value($route, 'uri', '')),
+                        'parameters'  => $this->buildParameters($route),
+                        'responses'   => $this->buildResponses($route, $cfg),
                     ];
 
-                    // Request body (skip for GET, and for DELETE unless configured)
-                    $hasBody = !in_array($m, ['get', 'head']);
-                    if ($m === 'delete' && !$deleteWithBody) $hasBody = false;
+                    $hasBody = ! in_array($m, ['get', 'head'], true);
+                    if ($m === 'delete' && ! $deleteWithBody) {
+                        $hasBody = false;
+                    }
 
-                    if ($hasBody && !empty($route->bodyParams)) {
-                        $operation['requestBody'] = $this->buildRequestBody($route->bodyParams);
+                    $bodyParams = $this->value($route, 'bodyParams', []);
+                    if ($hasBody && ! empty($bodyParams)) {
+                        $operation['requestBody'] = $this->buildRequestBody($bodyParams);
+                    }
+
+                    foreach ((array) $this->value($route, 'components', []) as $name => $component) {
+                        $components[$name] ??= $component;
                     }
 
                     $paths[$uri][$m] = $operation;
@@ -101,8 +115,64 @@ class OpenApiGenerator
         return $paths;
     }
 
+    protected function normalizeUri(string $uri): string
+    {
+        $uri = '/' . ltrim($uri, '/');
+
+        return preg_replace('/\{(\w+)\?\}/', '{$1}', $uri) ?? $uri;
+    }
+
+    /** Path and query parameters, typed from the scan. */
+    protected function buildParameters($route): array
+    {
+        $parameters = [];
+
+        $pathParams = $this->value($route, 'pathParams', []);
+        if ($pathParams === []) {
+            foreach ($this->extractPathParams($this->value($route, 'uri', '')) as $param) {
+                $parameters[] = $param;
+            }
+        }
+
+        foreach ($pathParams as $param) {
+            $param = (array) $param;
+            $schema = ['type' => $param['type'] ?? 'string'];
+            if (! empty($param['format'])) {
+                $schema['format'] = $param['format'];
+            }
+
+            $parameters[] = [
+                'name'     => (string) ($param['name'] ?? ''),
+                'in'       => 'path',
+                'required' => (bool) ($param['required'] ?? true),
+                'schema'   => $schema,
+            ];
+        }
+
+        foreach ($this->value($route, 'queryParams', []) as $node) {
+            $node = (array) $node;
+            $key = (string) ($node['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+
+            $schema = $this->nodeToSchema($node);
+            unset($schema['description']);
+
+            $parameters[] = array_filter([
+                'name'        => $key,
+                'in'          => 'query',
+                'required'    => (bool) ($node['required'] ?? false),
+                'description' => $node['description'] ?? null,
+                'schema'      => $schema,
+            ], fn ($value) => $value !== null);
+        }
+
+        return $parameters;
+    }
+
     /**
-     * Extract path parameters from URI.
+     * @return array<int, array{name: string, in: string, required: bool, schema: array}>
      */
     protected function extractPathParams(string $uri): array
     {
@@ -114,70 +184,66 @@ class OpenApiGenerator
             $params[] = [
                 'name'     => $name,
                 'in'       => 'path',
-                'required' => !$optional,
-                'schema'   => ['type' => 'string'],
+                'required' => ! $optional,
+                'schema'   => ['type' => str_ends_with($name, '_id') || $name === 'id' ? 'integer' : 'string'],
             ];
         }
 
         return $params;
     }
 
-    /**
-     * Build request body from enriched schema nodes.
-     */
     protected function buildRequestBody($bodyParams): array
     {
         $properties = [];
         $required = [];
         $hasFile = false;
 
-        $nodes = is_array($bodyParams) ? $bodyParams : [];
+        foreach ((array) $bodyParams as $node) {
+            $node = (array) $node;
+            $key = (string) ($node['key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
 
-        foreach ($nodes as $node) {
-            $key = is_array($node) ? ($node['key'] ?? '') : (is_object($node) ? ($node->key ?? '') : '');
-            if (!$key) continue;
+            $properties[$key] = $this->nodeToSchema($node);
 
-            $prop = $this->nodeToSchema($node);
-            $properties[$key] = $prop;
+            if (($node['required'] ?? false) === true) {
+                $required[] = $key;
+            }
 
-            $isRequired = is_array($node) ? ($node['required'] ?? false) : (is_object($node) ? ($node->required ?? false) : false);
-            if ($isRequired) $required[] = $key;
-
-            $type = is_array($node) ? ($node['type'] ?? 'text') : (is_object($node) ? ($node->type ?? 'text') : 'text');
-            if ($type === 'file') $hasFile = true;
+            if (($node['type'] ?? 'text') === 'file') {
+                $hasFile = true;
+            }
         }
 
         $contentType = $hasFile ? 'multipart/form-data' : 'application/json';
-
-        $body = [
-            'content' => [
-                $contentType => [
-                    'schema' => [
-                        'type'       => 'object',
-                        'properties' => $properties,
-                    ],
-                ],
-            ],
+        $schema = [
+            'type'       => 'object',
+            'properties' => $properties,
         ];
 
-        if (!empty($required)) {
-            $body['content'][$contentType]['schema']['required'] = $required;
+        if ($required !== []) {
+            $schema['required'] = $required;
         }
 
-        return $body;
+        return [
+            'required' => true,
+            'content'  => [
+                $contentType => ['schema' => $schema],
+            ],
+        ];
     }
 
-    /**
-     * Convert a schema node to an OpenAPI property.
-     */
+    /** Convert a UI schema node to an OpenAPI property. */
     protected function nodeToSchema($node): array
     {
-        $type = is_array($node) ? ($node['type'] ?? 'text') : (is_object($node) ? ($node->type ?? 'text') : 'text');
-        $desc = is_array($node) ? ($node['description'] ?? '') : (is_object($node) ? ($node->description ?? '') : '');
-        $isList = is_array($node) ? ($node['isList'] ?? false) : (is_object($node) ? ($node->isList ?? false) : false);
+        $node = (array) $node;
+        $type = $node['type'] ?? 'text';
+        $desc = $node['description'] ?? '';
+        $isList = (bool) ($node['isList'] ?? false);
 
         $prop = match ($type) {
-            'number', 'integer' => ['type' => 'number'],
+            'number'            => ['type' => 'number'],
             'boolean'           => ['type' => 'boolean'],
             'email'             => ['type' => 'string', 'format' => 'email'],
             'url'               => ['type' => 'string', 'format' => 'uri'],
@@ -187,45 +253,60 @@ class OpenApiGenerator
             'file'              => ['type' => 'string', 'format' => 'binary'],
             'color'             => ['type' => 'string', 'format' => 'color'],
             'json'              => ['type' => 'object'],
-            'array'             => ['type' => 'array', 'items' => ['type' => 'string']],
+            'array'             => ['type' => 'array', 'items' => $this->childTypeSchema($node)],
             'object'            => $isList ? ['type' => 'array', 'items' => ['type' => 'object']] : ['type' => 'object'],
             'select'            => ['type' => 'string'],
+            'unknown'           => [],
             default             => ['type' => 'string'],
         };
 
-        if ($desc) $prop['description'] = $desc;
+        if ($desc) {
+            $prop['description'] = $desc;
+        }
 
-        // Min/max constraints
-        $min = is_array($node) ? ($node['min'] ?? null) : (is_object($node) ? ($node->min ?? null) : null);
-        $max = is_array($node) ? ($node['max'] ?? null) : (is_object($node) ? ($node->max ?? null) : null);
-        if ($min !== null) $prop['minimum'] = $min;
-        if ($max !== null) $prop['maximum'] = $max;
+        if (($node['nullable'] ?? false) === true) {
+            $prop['nullable'] = true;
+        }
 
-        // Pattern constraint
-        $pattern = is_array($node) ? ($node['pattern'] ?? null) : (is_object($node) ? ($node->pattern ?? null) : null);
-        if ($pattern) $prop['pattern'] = $pattern;
+        if (isset($node['min']) && $node['min'] !== null) {
+            $prop['minimum'] = $node['min'];
+        }
+        if (isset($node['max']) && $node['max'] !== null) {
+            $prop['maximum'] = $node['max'];
+        }
+        if (! empty($node['pattern'])) {
+            $prop['pattern'] = $node['pattern'];
+        }
+        if (! empty($node['options']) && is_array($node['options'])) {
+            $prop['enum'] = array_values($node['options']);
+        }
 
-        // Options → enum
-        $options = is_array($node) ? ($node['options'] ?? null) : (is_object($node) ? ($node->options ?? null) : null);
-        if ($options && is_array($options)) $prop['enum'] = $options;
-
-        // Accept for files
-        $accept = is_array($node) ? ($node['accept'] ?? null) : (is_object($node) ? ($node->accept ?? null) : null);
-        if ($accept && $type === 'file') $prop['description'] = ($desc ? "$desc. " : '') . "Accepted: $accept";
-
-        // Nested object schema
-        $schema = is_array($node) ? ($node['schema'] ?? null) : (is_object($node) ? ($node->schema ?? null) : null);
-        if ($type === 'object' && $schema && is_array($schema)) {
+        if ($type === 'object' && ! empty($node['schema']) && is_array($node['schema'])) {
             $nested = [];
-            foreach ($schema as $child) {
-                $childKey = is_array($child) ? ($child['key'] ?? '') : ($child->key ?? '');
-                if ($childKey) $nested[$childKey] = $this->nodeToSchema($child);
+            $required = [];
+            foreach ($node['schema'] as $child) {
+                $child = (array) $child;
+                $childKey = (string) ($child['key'] ?? '');
+                if ($childKey === '') {
+                    continue;
+                }
+                $nested[$childKey] = $this->nodeToSchema($child);
+                if (($child['required'] ?? false) === true) {
+                    $required[] = $childKey;
+                }
             }
-            if ($nested) {
+
+            if ($nested !== []) {
                 if ($isList) {
-                    $prop['items']['properties'] = $nested;
+                    $prop['items'] = ['type' => 'object', 'properties' => $nested];
+                    if ($required !== []) {
+                        $prop['items']['required'] = $required;
+                    }
                 } else {
                     $prop['properties'] = $nested;
+                    if ($required !== []) {
+                        $prop['required'] = $required;
+                    }
                 }
             }
         }
@@ -233,38 +314,100 @@ class OpenApiGenerator
         return $prop;
     }
 
+    protected function childTypeSchema(array $node): array
+    {
+        return match ($node['childType'] ?? 'text') {
+            'number'  => ['type' => 'number'],
+            'boolean' => ['type' => 'boolean'],
+            'object'  => ['type' => 'object'],
+            'unknown' => [],
+            default   => ['type' => 'string'],
+        };
+    }
+
     /**
-     * Build response definitions.
+     * Response objects built from the scan's own responses.
      */
-    protected function buildResponses($route, array $defaults): array
+    protected function buildResponses($route, array $cfg): array
     {
         $responses = [];
+        $scanned = (array) $this->value($route, 'responses', []);
 
-        // 200 with actual response data if available
-        $responses['200'] = [
-            'description' => 'Successful response',
-            'content' => [
-                'application/json' => [
-                    'schema' => [
-                        'type' => 'object',
-                        'example' => $route->response ?? null,
-                    ],
-                ],
-            ],
-        ];
-
-        // Add default responses
-        foreach ($defaults as $code => $def) {
-            if ($code === '200') continue;
-            $responses[(string) $code] = $def;
+        foreach ($scanned as $code => $data) {
+            $data = (array) $data;
+            $responses[(string) $code] = $this->responseObject((string) $code, $data);
         }
+
+        if ($responses === []) {
+            foreach ($cfg['responses'] ?? [] as $code => $definition) {
+                $responses[(string) $code] = ['description' => $definition['description'] ?? 'Response'];
+            }
+        }
+
+        if ($responses === []) {
+            $responses['200'] = ['description' => 'Response not inferred'];
+        }
+
+        ksort($responses);
 
         return $responses;
     }
 
-    /**
-     * Build components section (security schemes).
-     */
+    protected function responseObject(string $code, array $data): array
+    {
+        $contentType = $data['contentType'] ?? 'application/json';
+        $description = $data['description'] ?? 'Response';
+
+        if (($data['inferred'] ?? true) === false && ! empty($data['notInferredReason'])) {
+            $description .= ' (not inferred: ' . $data['notInferredReason'] . ')';
+        }
+
+        $response = ['description' => $description];
+
+        $schema = $data['jsonSchema'] ?? null;
+
+        if ($contentType === 'no-content' || $contentType === 'redirect') {
+            // 204 and redirects carry no body.
+        } elseif (is_array($schema) && $schema !== []) {
+            $media = ['schema' => $schema];
+            if (isset($data['responseExample']) && is_array($data['responseExample'])) {
+                $media['example'] = $data['responseExample'];
+            }
+            $response['content'] = [$contentType => $media];
+        } elseif (! empty($data['schema']) && is_array($data['schema'])) {
+            $properties = [];
+            $required = [];
+            foreach ($data['schema'] as $node) {
+                $node = (array) $node;
+                $key = (string) ($node['key'] ?? '');
+                if ($key === '') {
+                    continue;
+                }
+                $properties[$key] = $this->nodeToSchema($node);
+                if (($node['required'] ?? false) === true) {
+                    $required[] = $key;
+                }
+            }
+
+            if ($properties !== []) {
+                $schema = ['type' => 'object', 'properties' => $properties];
+                if ($required !== []) {
+                    $schema['required'] = $required;
+                }
+                $response['content'] = ['application/json' => ['schema' => $schema]];
+            }
+        }
+
+        if (isset($data['confidence'])) {
+            $response['x-papyrus-confidence'] = $data['confidence'];
+        }
+        if (($data['inferred'] ?? true) === false) {
+            $response['x-papyrus-inferred'] = false;
+        }
+
+        return $response;
+    }
+
     protected function buildComponents(array $cfg): array
     {
         $security = $cfg['security'] ?? [];
@@ -272,8 +415,8 @@ class OpenApiGenerator
 
         $scheme = match ($type) {
             'bearer' => [
-                'type'   => 'http',
-                'scheme' => 'bearer',
+                'type'         => 'http',
+                'scheme'       => 'bearer',
                 'bearerFormat' => 'JWT',
             ],
             'apiKey' => [
@@ -298,12 +441,34 @@ class OpenApiGenerator
         ];
     }
 
-    /**
-     * Generate a unique operation ID from method + URI.
-     */
+    /** A stable, unique operation id. */
     protected function operationId(string $method, string $uri): string
     {
-        $slug = preg_replace('/[^a-zA-Z0-9]/', '_', $uri);
-        return $method . '_' . trim($slug, '_');
+        $normalized = preg_replace('/\{(\w+)\?\}/', '{$1}', $uri) ?? $uri;
+        $slug = preg_replace('/[^a-zA-Z0-9]+/', '_', $normalized) ?? $normalized;
+        $base = $method . '_' . trim($slug, '_');
+        $id = $base;
+        $suffix = 2;
+
+        while (isset($this->usedOperationIds[$id])) {
+            $id = $base . '_' . $suffix++;
+        }
+
+        $this->usedOperationIds[$id] = 1;
+
+        return $id;
+    }
+
+    protected function value($object, string $key, mixed $default = null): mixed
+    {
+        if (is_array($object)) {
+            return $object[$key] ?? $default;
+        }
+
+        if (is_object($object)) {
+            return $object->{$key} ?? $default;
+        }
+
+        return $default;
     }
 }

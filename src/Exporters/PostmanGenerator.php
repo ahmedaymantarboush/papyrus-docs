@@ -50,11 +50,21 @@ class PostmanGenerator
 
             $items = [];
             foreach ($routes as $route) {
-                $method = $route->methods[0] ?? 'GET';
-                $items[] = [
-                    'name'    => $route->title ?? $route->uri,
-                    'request' => $this->buildRequest($route, $method, $defaultHeaders, $serverUrl),
-                ];
+                $methods = array_values(array_filter(
+                    (array) ($route->methods ?? ['GET']),
+                    fn ($method) => strtoupper((string) $method) !== 'HEAD',
+                ));
+
+                if ($methods === []) {
+                    $methods = ['GET'];
+                }
+
+                foreach ($methods as $method) {
+                    $items[] = [
+                        'name'    => $this->itemName($route, (string) $method, count($methods) > 1),
+                        'request' => $this->buildRequest($route, $method, $defaultHeaders, $serverUrl),
+                    ];
+                }
             }
 
             $folders[] = [
@@ -64,6 +74,17 @@ class PostmanGenerator
         }
 
         return $folders;
+    }
+
+    /**
+     * Every method of a route becomes its own request, so a URI that serves
+     * GET, POST and DELETE no longer exports only the first one.
+     */
+    protected function itemName($route, string $method, bool $includeMethod): string
+    {
+        $title = $route->title ?? $route->uri;
+
+        return $includeMethod ? $title . ' (' . strtoupper($method) . ')' : $title;
     }
 
     /**
