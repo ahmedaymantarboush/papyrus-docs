@@ -35,6 +35,22 @@ import DocSection from './components/doc/DocSection';
 import Playground from './components/playground/Playground';
 import useTheme from './hooks/useTheme';
 
+/**
+ * The route id from the URL fragment, decoded.
+ *
+ * Browsers percent-encode `|`, `{` and `}` in a fragment, so a deep link like
+ * #GET|api/users/{user} arrives as #GET%7Capi/users/%7Buser%7D. Decoding it is
+ * what makes that link select the route it names.
+ */
+const readHash = () => {
+    const raw = window.location.hash.replace(/^#/, '');
+    try {
+        return decodeURIComponent(raw);
+    } catch {
+        return raw;
+    }
+};
+
 export default function App() {
     /* ── Theme ───────────────────────────────────────────────────── */
     const { theme, toggle, isDark } = useTheme();
@@ -200,7 +216,7 @@ export default function App() {
 
     useEffect(() => {
         if (schema.length === 0) return;
-        const hash = window.location.hash.replace(/^#/, '');
+        const hash = readHash();
         let targetRoute = null;
         if (hash) {
             for (const group of schema) {
@@ -217,7 +233,7 @@ export default function App() {
 
     useEffect(() => {
         const onHashChange = () => {
-            const hash = window.location.hash.replace(/^#/, '');
+            const hash = readHash();
             if (hash && schema.length) {
                 for (const group of schema) {
                     const found = group.routes.find(r => rid(r) === hash);
