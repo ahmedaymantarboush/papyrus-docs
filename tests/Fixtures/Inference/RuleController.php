@@ -24,6 +24,21 @@ class RuleController
         throw new FixtureConflictException('busy');
     }
 
+    public function throwsQuota()
+    {
+        throw new FixtureQuotaException('quota exceeded');
+    }
+
+    public function throwsRateLimited()
+    {
+        throw new FixtureRateLimitException('slow down');
+    }
+
+    public function throwsGone()
+    {
+        throw new FixtureGoneException('gone');
+    }
+
     public function denyRequest(FixtureDenyRequest $request)
     {
         return ['ok' => true];

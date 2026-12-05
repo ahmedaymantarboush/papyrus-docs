@@ -214,7 +214,21 @@ export default function RouteResponses({ responses }) {
             </div>
 
             <div className="bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800/60 rounded-xl overflow-hidden shadow-sm">
-                
+
+                {/* The body below is not the payload the controller returned. */}
+                {data.envelope?.key ? (
+                    <div className="px-4 py-2 border-b border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-900/10 text-[12px] text-slate-700 dark:text-slate-300">
+                        The served body is this payload inside a{' '}
+                        <span className="font-mono font-bold text-amber-700 dark:text-amber-400">"{data.envelope.key}"</span> key, added by{' '}
+                        <span className="font-mono">{data.envelope.by}</span>.
+                    </div>
+                ) : Array.isArray(data.mutatedBy) && data.mutatedBy.length > 0 ? (
+                    <div className="px-4 py-2 border-b border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-900/10 text-[12px] text-slate-700 dark:text-slate-300">
+                        This body is rewritten after the controller by{' '}
+                        <span className="font-mono">{data.mutatedBy.join(', ')}</span>.
+                    </div>
+                ) : null}
+
                 {/* Non-JSON response type badge — always show, then optionally show body below */}
                 {hasContentType && (
                     <>

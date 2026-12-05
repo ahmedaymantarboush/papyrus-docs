@@ -362,6 +362,16 @@ class OpenApiGenerator
             $description .= ' (not inferred: ' . $data['notInferredReason'] . ')';
         }
 
+        // The application changes this response after the controller answered:
+        // say so rather than describing a body the client never receives.
+        if (! empty($data['envelope']['key'])) {
+            $description .= ' (the body is wrapped in a "' . $data['envelope']['key'] . '" key by '
+                . ($data['envelope']['by'] ?? 'the application') . ')';
+        } elseif (! empty($data['mutatedBy']) && is_array($data['mutatedBy'])) {
+            $description .= ' (the body is rewritten after the controller by '
+                . implode(', ', array_map('strval', $data['mutatedBy'])) . ')';
+        }
+
         $response = ['description' => $description];
 
         $schema = $data['jsonSchema'] ?? null;

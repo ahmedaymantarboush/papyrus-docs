@@ -15,6 +15,7 @@ use AhmedTarboush\PapyrusDocs\Inference\ReturnAnalyzer;
 use AhmedTarboush\PapyrusDocs\Status\ExceptionHandlerReader;
 use AhmedTarboush\PapyrusDocs\Status\ExceptionStatusMap;
 use AhmedTarboush\PapyrusDocs\Status\MiddlewareResolver;
+use AhmedTarboush\PapyrusDocs\Status\ResponseMutationReader;
 use AhmedTarboush\PapyrusDocs\Status\StatusEvidenceCollector;
 use AhmedTarboush\PapyrusDocs\Validation\ValidationParser;
 use Illuminate\Support\Facades\Route;
@@ -74,13 +75,24 @@ class PapyrusGenerator
         $this->models = new ModelIndex($this->sourceIndex, $this->migrations);
         $this->resources = new ResourceShapeBuilder($this->sourceIndex, $this->models);
         $this->returns = new ReturnAnalyzer($this->sourceIndex, $this->resources, $this->models);
+        $handlers = new ExceptionHandlerReader($this->sourceIndex);
+        $middleware = new MiddlewareResolver();
+        $mutations = new ResponseMutationReader($this->sourceIndex, $middleware, $handlers);
+
         $this->statuses = new StatusEvidenceCollector(
             $this->sourceIndex,
             new ExceptionStatusMap(),
-            new MiddlewareResolver(),
-            new ExceptionHandlerReader($this->sourceIndex),
+            $middleware,
+            $handlers,
+            $mutations,
         );
-        $this->responses = new ResponseInference($this->sourceIndex, $this->statuses, $this->returns, new ResponseOverrides());
+        $this->responses = new ResponseInference(
+            $this->sourceIndex,
+            $this->statuses,
+            $this->returns,
+            new ResponseOverrides(),
+            $mutations,
+        );
     }
 
     /** The source index, building the inference graph on first use. */
@@ -154,6 +166,7 @@ class PapyrusGenerator
             'pathParams'          => $this->pathParameters($route, $reflection),
             'responses'           => $inference['responses']->toArray(),
             'components'          => $inference['responses']->components(),
+            'responseMutations'   => $inference['mutations'] ?? [],
             'docSource'           => $doc->source,
             'doxygenAliases'      => $doc->source === 'doxygen'
                 ? app(\AhmedTarboush\PapyrusDocs\Docs\DoxygenSource::class)->aliasesSnippet()

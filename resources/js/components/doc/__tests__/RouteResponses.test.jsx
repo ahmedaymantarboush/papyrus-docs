@@ -42,4 +42,38 @@ describe('RouteResponses', () => {
 
         expect(screen.getByText('404')).toBeTruthy();
     });
+
+    it('says the body is wrapped when the application adds an envelope', () => {
+        const wrapped = {
+            202: {
+                code: 202,
+                contentType: 'application/json',
+                schema: [{ key: 'ok', type: 'boolean', required: true }],
+                responseExample: { ok: true },
+                envelope: { key: 'data', by: 'EnvelopeMiddleware' },
+            },
+        };
+
+        render(<RouteResponses responses={wrapped} />);
+
+        expect(screen.getByText(/"data"/)).toBeTruthy();
+        expect(screen.getByText(/EnvelopeMiddleware/)).toBeTruthy();
+    });
+
+    it('says the body is rewritten when something changes it after the controller', () => {
+        const rewritten = {
+            200: {
+                code: 200,
+                contentType: 'application/json',
+                schema: [{ key: 'id', type: 'integer', required: true }],
+                responseExample: { id: 1 },
+                mutatedBy: ['BodyRewritingMiddleware'],
+            },
+        };
+
+        render(<RouteResponses responses={rewritten} />);
+
+        expect(screen.getByText(/rewritten after the controller/)).toBeTruthy();
+        expect(screen.getByText(/BodyRewritingMiddleware/)).toBeTruthy();
+    });
 });

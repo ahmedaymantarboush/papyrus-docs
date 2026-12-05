@@ -3,6 +3,7 @@ import MethodBadge from '../common/MethodBadge';
 import DynamicField from '../form/DynamicField';
 import RawJsonEditor from '../json/RawJsonEditor';
 import RouteResponses from './RouteResponses';
+import ResponseMutations from './ResponseMutations';
 import DocSource from './DocSource';
 import { copyToClipboard } from '../../helpers/clipboard';
 import { inputCls, pathParams, rid, btnSm } from '../../constants';
@@ -190,6 +191,9 @@ export default function DocSection({ route, formTree, setFormTree, queryTree, se
                     )}
                 </div>
             )}
+
+            {/* What the app changes after the controller answered */}
+            <ResponseMutations mutations={route.responseMutations} />
 
             {/* Documented Responses & Schema */}
             <RouteResponses responses={route.responses} />

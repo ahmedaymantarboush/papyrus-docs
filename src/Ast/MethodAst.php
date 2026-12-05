@@ -37,6 +37,11 @@ class MethodAst
         return $this->node;
     }
 
+    public function name(): string
+    {
+        return $this->node->name->toString();
+    }
+
     public function file(): string
     {
         return $this->file;

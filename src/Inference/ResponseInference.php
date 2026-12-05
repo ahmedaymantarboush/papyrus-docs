@@ -10,6 +10,8 @@ use AhmedTarboush\PapyrusDocs\Responses\Evidence;
 use AhmedTarboush\PapyrusDocs\Responses\ResponseDefinition;
 use AhmedTarboush\PapyrusDocs\Responses\ResponseSet;
 use AhmedTarboush\PapyrusDocs\Responses\Shape;
+use AhmedTarboush\PapyrusDocs\Status\ResponseMutation;
+use AhmedTarboush\PapyrusDocs\Status\ResponseMutationReader;
 use AhmedTarboush\PapyrusDocs\Status\StatusEvidenceCollector;
 use Illuminate\Routing\Route;
 
@@ -28,12 +30,13 @@ class ResponseInference
         protected StatusEvidenceCollector $statuses,
         protected ReturnAnalyzer $returns,
         protected ResponseOverrides $overrides,
+        protected ?ResponseMutationReader $mutations = null,
     ) {
     }
 
     /**
      * @param  string[]  $bodyFields
-     * @return array{responses: ResponseSet, inferred: ResponseSet, overridden: bool}
+     * @return array{responses: ResponseSet, inferred: ResponseSet, overridden: bool, mutations: array}
      */
     public function infer(Route $route, \ReflectionMethod $reflection, ParsedDoc $doc, array $bodyFields = []): array
     {
@@ -139,13 +142,89 @@ class ResponseInference
         }
 
         if (! $this->overrides->hasOverrides($doc)) {
-            return ['responses' => $set, 'inferred' => $set->duplicate(), 'overridden' => false];
+            $mutations = $this->applyMutations($set, $route);
+
+            return ['responses' => $set, 'inferred' => $set->duplicate(), 'overridden' => false, 'mutations' => $mutations];
         }
 
         $inferred = $set->duplicate();
         $overridden = $this->applyOverrides($doc);
+        $mutations = $this->applyMutations($overridden, $route);
 
-        return ['responses' => $overridden, 'inferred' => $inferred, 'overridden' => true];
+        return ['responses' => $overridden, 'inferred' => $inferred, 'overridden' => true, 'mutations' => $mutations];
+    }
+
+    /**
+     * Attach what the application changes after the controller answered.
+     *
+     * A status a middleware sets joins the code it sets; a rewritten or
+     * wrapped body is recorded on the responses it can reach, so the docs say
+     * the body is not the payload the controller returned. A handler hook that
+     * transforms every exception response only counts when the route has an
+     * error response to transform.
+     *
+     * @return array<int, array>
+     */
+    protected function applyMutations(ResponseSet $set, Route $route): array
+    {
+        if ($this->mutations === null) {
+            return [];
+        }
+
+        $found = $this->mutations->forRoute($route)['mutations'];
+        if ($found === []) {
+            return [];
+        }
+
+        $hasErrorResponse = false;
+        foreach ($set->all() as $definition) {
+            if ($definition->code >= 400) {
+                $hasErrorResponse = true;
+                break;
+            }
+        }
+
+        $applied = [];
+
+        foreach ($found as $mutation) {
+            if ($mutation->onErrors && ! $hasErrorResponse) {
+                continue;
+            }
+
+            $applied[] = $mutation;
+
+            foreach ($set->all() as $definition) {
+                $json = $definition->contentType === 'application/json';
+
+                if ($mutation->kind === ResponseMutation::ENVELOPE) {
+                    if ($json && $definition->code < 400) {
+                        $definition->envelope = ['key' => (string) $mutation->envelopeKey, 'by' => $mutation->by];
+                        $definition->addMutation($mutation);
+                    }
+                    continue;
+                }
+
+                if ($mutation->kind === ResponseMutation::BODY) {
+                    if ($json) {
+                        $definition->addMutation($mutation);
+                    }
+                    continue;
+                }
+
+                if ($mutation->kind === ResponseMutation::STATUS) {
+                    if ($mutation->code !== null && $definition->code === $mutation->code) {
+                        $definition->addMutation($mutation);
+                    }
+                    continue;
+                }
+
+                if ($mutation->kind === ResponseMutation::TRANSFORMER && $definition->code >= 400) {
+                    $definition->addMutation($mutation);
+                }
+            }
+        }
+
+        return array_map(fn (ResponseMutation $mutation) => $mutation->toArray(), $applied);
     }
 
     /**

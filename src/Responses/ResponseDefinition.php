@@ -21,12 +21,28 @@ class ResponseDefinition
         public bool $inferred = true,
         public ?string $notInferredReason = null,
         public ?string $source = null,
+        /** @var \AhmedTarboush\PapyrusDocs\Status\ResponseMutation[] */
+        public array $mutations = [],
+        /** @var array{key: string, by: string}|null */
+        public ?array $envelope = null,
     ) {
     }
 
     public function isSuccess(): bool
     {
         return $this->code >= 200 && $this->code < 300;
+    }
+
+    /** Something in the application changes this response on the way out. */
+    public function addMutation(\AhmedTarboush\PapyrusDocs\Status\ResponseMutation $mutation): void
+    {
+        foreach ($this->mutations as $existing) {
+            if ($existing->by === $mutation->by && $existing->kind === $mutation->kind && $existing->detail === $mutation->detail) {
+                return;
+            }
+        }
+
+        $this->mutations[] = $mutation;
     }
 
     public function addEvidence(Evidence $evidence): void
@@ -64,6 +80,11 @@ class ResponseDefinition
             'notInferredReason'  => $this->notInferredReason,
             'exampleSynthetic'   => $synthetic,
             'source'             => $this->source,
+            'mutatedBy'          => array_values(array_unique(array_map(
+                fn (\AhmedTarboush\PapyrusDocs\Status\ResponseMutation $mutation) => $mutation->by,
+                $this->mutations,
+            ))),
+            'envelope'           => $this->envelope,
         ];
     }
 }

@@ -46,6 +46,7 @@ Papyrus Docs is an **enterprise-grade API documentation and playground** that li
 - **✏️ Inline Key Editor** — Click any key to rename it. Add/remove custom properties dynamically.
 - **🔁 Recursive Form Engine** — Infinite nesting via `DynamicField` → `ObjectBuilder` → `ArrayBuilder` → `DynamicField`.
 - **📝 Non-Truncated Validation Badges** — All rules displayed as expandable badges, never truncated.
+- **🧭 Response Mutation** — Reads your middleware and exception handler, so a status set after the controller, a rewritten body or a JSON envelope is documented instead of silently missing.
 - **🔧 DocBlock Overrides** — Absolute manual control with powerful custom directives like `@papyrus-bodyParam`, `@papyrus-queryParam`, `@papyrus-header`, and multi-line markdown blocks for `@papyrus-description-start` and `@papyrus-responseExample-start`.
 - **📡 Code Snippets** — Auto-generated cURL, PHP (Guzzle), JavaScript (fetch), and Python (requests) snippets for every endpoint.
 - **📦 FormData Auto-Handling** — File uploads automatically switch to `multipart/form-data` with correct boundary headers.
@@ -156,6 +157,7 @@ Visit `/papyrus-docs` in your browser. The endpoint above will appear with:
 | [Validation Engine](docs/2-validation-engine.md) | How FormRequest rules become UI components |
 | [Custom Directives](docs/3-custom-directives.md) | DocBlock overrides & `@papyrus-bodyParam` |
 | [Smart UI Guide](docs/4-smart-ui.md) | Two-Way Sync, Postman Checkbox, Inline Editor |
+| [Response Mutation](docs/5-response-mutation.md) | Middleware and exception-handler changes to a response after the controller |
 
 ---
 

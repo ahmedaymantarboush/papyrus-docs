@@ -32,6 +32,7 @@ class StatusEvidenceCollector
         protected ExceptionStatusMap $exceptions,
         protected MiddlewareResolver $middleware,
         protected ExceptionHandlerReader $handlers,
+        protected ?ResponseMutationReader $mutations = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ class StatusEvidenceCollector
         return array_merge(
             $ast ? $this->fromSource($ast) : [],
             $this->fromMiddleware($route),
+            $this->fromMiddlewareSource($route),
             $this->fromHandler($ast),
             $this->fromDocBlock($doc),
             $this->fromRequestShape($route, $reflection),
@@ -144,103 +146,7 @@ class StatusEvidenceCollector
      */
     protected function statusesFromCall(Node $call): array
     {
-        $found = [];
-
-        if ($call instanceof FuncCall && $call->name instanceof Node\Name) {
-            $name = strtolower($call->name->toString());
-
-            if ($name === 'response') {
-                $status = AstValue::arg($call, 1);
-                if ($status !== null && ($code = AstValue::int($status)) !== null) {
-                    $found[] = [$code, 'response(..., ' . $code . ')'];
-                }
-            }
-
-            if ($name === 'abort') {
-                $status = AstValue::arg($call, 0);
-                $code = $status !== null ? AstValue::int($status) : null;
-                $found[] = [$code ?? 500, 'abort(' . ($code ?? 500) . ')'];
-            }
-
-            if ($name === 'abort_if' || $name === 'abort_unless') {
-                $status = AstValue::arg($call, 1);
-                if ($status !== null && ($code = AstValue::int($status)) !== null) {
-                    $found[] = [$code, $name . '(..., ' . $code . ')'];
-                }
-            }
-
-            if ($name === 'redirect' || $name === 'back') {
-                $found[] = [302, $name . '() redirects'];
-            }
-
-            if ($name === 'view') {
-                $found[] = [200, 'view() renders HTML'];
-            }
-
-            if ($name === 'download' || $name === 'streamDownload') {
-                $found[] = [200, $name . '() streams a file'];
-            }
-
-            if ($name === 'response' && $call->getArgs() === []) {
-                $found[] = [200, 'response() with no status defaults to 200'];
-            }
-        }
-
-        if ($call instanceof MethodCall && $call->name instanceof Node\Identifier) {
-            $name = strtolower($call->name->toString());
-
-            if ($name === 'json') {
-                $status = AstValue::arg($call, 1);
-                if ($status !== null && ($code = AstValue::int($status)) !== null) {
-                    $found[] = [$code, 'response()->json(..., ' . $code . ')'];
-                }
-            }
-
-            if ($name === 'nocontent') {
-                $status = AstValue::arg($call, 0);
-                $code = $status !== null ? AstValue::int($status) : null;
-                $found[] = [$code ?? 204, 'noContent() answers ' . ($code ?? 204)];
-            }
-        }
-
-        if ($call instanceof StaticCall && $call->name instanceof Node\Identifier) {
-            $name = strtolower($call->name->toString());
-            $class = $call->class instanceof Node\Name ? AstValue::className($call->class) : null;
-
-            if (in_array($name, ['make', 'json'], true) && $class !== null && $this->isResponseClass($class)) {
-                $status = AstValue::arg($call, 1);
-                if ($status !== null && ($code = AstValue::int($status)) !== null) {
-                    $found[] = [$code, class_basename($class) . '::' . $name . '(..., ' . $code . ')'];
-                }
-            }
-
-            if ($name === 'nocontent') {
-                $status = AstValue::arg($call, 0);
-                $code = $status !== null ? AstValue::int($status) : null;
-                $found[] = [$code ?? 204, class_basename((string) $class) . '::noContent() answers ' . ($code ?? 204)];
-            }
-
-            if ($name === 'to' || $name === 'route' || $name === 'back') {
-                if ($class !== null && is_a($class, \Illuminate\Support\Facades\Redirect::class, true) === false) {
-                    // Redirect::to() and friends
-                }
-                if ($class !== null && str_contains($class, 'Redirect')) {
-                    $found[] = [302, class_basename($class) . '::' . $name . '() redirects'];
-                }
-            }
-        }
-
-        if ($call instanceof New_) {
-            $class = AstValue::className($call->class);
-            if ($class !== null && is_a($class, \Symfony\Component\HttpFoundation\Response::class, true)) {
-                $status = AstValue::arg($call, 1);
-                if ($status !== null && ($code = AstValue::int($status)) !== null) {
-                    $found[] = [$code, 'new ' . class_basename($class) . '(..., ' . $code . ')'];
-                }
-            }
-        }
-
-        return $found;
+        return StatusLiteral::fromCall($call);
     }
 
     protected function isResponseClass(string $class): bool
@@ -285,6 +191,21 @@ class StatusEvidenceCollector
         }
 
         return $evidence;
+    }
+
+    /**
+     * Codes the route's own middleware states in its source, and the status a
+     * middleware sets on the response after the controller has answered.
+     *
+     * @return Evidence[]
+     */
+    protected function fromMiddlewareSource(Route $route): array
+    {
+        if ($this->mutations === null) {
+            return [];
+        }
+
+        return $this->mutations->forRoute($route)['evidence'];
     }
 
     /**
