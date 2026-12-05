@@ -166,7 +166,7 @@ class PapyrusGenerator
             'pathParams'          => $this->pathParameters($route, $reflection),
             'responses'           => $inference['responses']->toArray(),
             'components'          => $inference['responses']->components(),
-            'responseMutations'   => $inference['mutations'] ?? [],
+            'responseMutations'   => $inference['mutations'],
             'docSource'           => $doc->source,
             'doxygenAliases'      => $doc->source === 'doxygen'
                 ? app(\AhmedTarboush\PapyrusDocs\Docs\DoxygenSource::class)->aliasesSnippet()

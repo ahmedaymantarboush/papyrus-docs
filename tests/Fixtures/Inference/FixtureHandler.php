@@ -17,6 +17,14 @@ class FixtureHandler extends ExceptionHandler
             return response()->json(['message' => 'gone'], 410);
         }
 
+        if ($e instanceof FixtureGuardAndException && $request->expectsJson()) {
+            return response()->json(['message' => 'gated'], 428);
+        }
+
+        if ($e instanceof FixtureGuardOrException || $e instanceof FixtureGuardOrAltException) {
+            return response()->json(['message' => 'unavailable'], 503);
+        }
+
         return $e instanceof FixtureRateLimitException
             ? response()->json(['message' => 'slow down'], 429)
             : parent::render($request, $e);

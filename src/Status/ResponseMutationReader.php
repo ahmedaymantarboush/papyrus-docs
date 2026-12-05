@@ -327,7 +327,7 @@ class ResponseMutationReader
     protected function envelopeKey(Array_ $array, array $originalVariables): ?string
     {
         foreach ($array->items as $item) {
-            if ($item === null || ! $this->mentions($item->value, $originalVariables)) {
+            if (! $this->mentions($item->value, $originalVariables)) {
                 continue;
             }
 

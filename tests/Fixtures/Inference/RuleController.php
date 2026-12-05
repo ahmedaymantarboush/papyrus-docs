@@ -39,6 +39,16 @@ class RuleController
         throw new FixtureGoneException('gone');
     }
 
+    public function throwsGuardAnd()
+    {
+        throw new FixtureGuardAndException('gated');
+    }
+
+    public function throwsGuardOr()
+    {
+        throw new FixtureGuardOrException('unavailable');
+    }
+
     public function denyRequest(FixtureDenyRequest $request)
     {
         return ['ok' => true];

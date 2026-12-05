@@ -202,6 +202,24 @@ it('rule: a ternary in the Handler render() override contributes its branch code
     expect($codes)->toContain(429);
 });
 
+it('rule: a render() branch guarded by a conjunction (A && B) still contributes its code', function () {
+    $evidence = ($this->evidence)('throwsGuardAnd');
+
+    expect(($this->codes)($evidence))->toContain(428);
+
+    $details = implode(' ', array_map(fn ($e) => $e->detail, $evidence));
+    expect($details)->toContain('FixtureGuardAndException');
+});
+
+it('rule: a render() branch guarded by a disjunction (A || B) still contributes its code', function () {
+    $evidence = ($this->evidence)('throwsGuardOr');
+
+    expect(($this->codes)($evidence))->toContain(503);
+
+    $details = implode(' ', array_map(fn ($e) => $e->detail, $evidence));
+    expect($details)->toContain('FixtureGuardOrException');
+});
+
 it('rule: a respond() closure branch contributes the code it answers with', function () {
     $codes = ($this->codes)(($this->evidence)('throwsConflict'));
 

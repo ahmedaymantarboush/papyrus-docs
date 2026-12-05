@@ -59,8 +59,8 @@ class StatusLiteral
                 $found[] = [200, 'view() renders HTML'];
             }
 
-            if ($name === 'download' || $name === 'streamDownload') {
-                $found[] = [200, $name . '() streams a file'];
+            if ($name === 'download' || $name === 'streamdownload') {
+                $found[] = [200, $call->name->toString() . '() streams a file'];
             }
 
             if ($name === 'response' && $call->getArgs() === []) {

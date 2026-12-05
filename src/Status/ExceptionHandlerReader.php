@@ -488,7 +488,10 @@ class ExceptionHandlerReader
             return AstValue::className($cond->class);
         }
 
-        if ($cond instanceof Node\Expr\BooleanAnd || $cond instanceof Node\Expr\BooleanOr) {
+        if ($cond instanceof Node\Expr\BinaryOp\BooleanAnd
+            || $cond instanceof Node\Expr\BinaryOp\BooleanOr
+            || $cond instanceof Node\Expr\BinaryOp\LogicalAnd
+            || $cond instanceof Node\Expr\BinaryOp\LogicalOr) {
             return $this->instanceofClass($cond->left) ?? $this->instanceofClass($cond->right);
         }
 
