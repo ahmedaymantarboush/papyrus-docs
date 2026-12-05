@@ -79,7 +79,22 @@ class MigrationIndex
             return;
         }
 
-        foreach ($this->finder->findInstanceOf($closure->stmts ?? [], MethodCall::class) as $columnCall) {
+        // Only the outermost call of a chain defines the column: the inner
+        // `$table->text('body')` of `$table->text('body')->nullable()` would
+        // otherwise overwrite the modifiers read from the full chain.
+        $calls = $this->finder->findInstanceOf($closure->stmts ?? [], MethodCall::class);
+        $inner = [];
+        foreach ($calls as $columnCall) {
+            if ($columnCall->var instanceof MethodCall) {
+                $inner[spl_object_id($columnCall->var)] = true;
+            }
+        }
+
+        foreach ($calls as $columnCall) {
+            if (isset($inner[spl_object_id($columnCall)])) {
+                continue;
+            }
+
             $this->readColumnCall($tableName, $columnCall);
         }
     }

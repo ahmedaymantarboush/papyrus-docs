@@ -1,0 +1,54 @@
+<?php
+
+namespace AhmedTarboush\PapyrusDocs\Tests\Fixtures\Inference;
+
+class RuleController
+{
+    public function literalAccepted()
+    {
+        return response()->json(['ok' => true], 202);
+    }
+
+    public function noContentDelete()
+    {
+        return response()->noContent();
+    }
+
+    public function abortTeapot()
+    {
+        abort(418, 'teapot');
+    }
+
+    public function throwsConflict()
+    {
+        throw new FixtureConflictException('busy');
+    }
+
+    public function denyRequest(FixtureDenyRequest $request)
+    {
+        return ['ok' => true];
+    }
+
+    public function allowRequest(FixtureAllowRequest $request)
+    {
+        return ['ok' => true];
+    }
+
+    public function bound(FixturePost $post)
+    {
+        return ['id' => $post->id];
+    }
+
+    /**
+     * @papyrus-status 203
+     */
+    public function docOverrides()
+    {
+        return ['ok' => true];
+    }
+
+    public function resourceShape()
+    {
+        return new FixturePostResource(FixturePost::first());
+    }
+}
