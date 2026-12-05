@@ -4,20 +4,46 @@ import { githubLightTheme, githubDarkTheme } from '@json-edit-react/themes';
 import { copyToClipboard } from '../../helpers/clipboard';
 
 export default function RouteResponses({ responses }) {
-    if (!responses || Object.keys(responses).length === 0) return null;
+    // Hooks run before any early return: bailing out first meant a route with
+    // no responses rendered fewer hooks than a route with responses, which
+    // React reports as error #300 when you switch routes.
+    const statusCodes = React.useMemo(
+        () => (responses ? Object.keys(responses).sort((a, b) => parseInt(a) - parseInt(b)) : []),
+        [responses],
+    );
 
-    const statusCodes = Object.keys(responses).sort((a, b) => parseInt(a) - parseInt(b));
-    const [activeStatus, setActiveStatus] = useState(statusCodes[0]);
+    const [activeStatus, setActiveStatus] = useState(statusCodes[0] ?? null);
     const [activeTab, setActiveTab] = useState('schema');
     const [htmlPreview, setHtmlPreview] = useState(false);
     const iframeRef = React.useRef(null);
 
-    if (!activeStatus || !responses[activeStatus]) return null;
+    // A new route brings a new response set; keep the selected code valid.
+    React.useEffect(() => {
+        if (statusCodes.length === 0) {
+            if (activeStatus !== null) setActiveStatus(null);
+            return;
+        }
 
-    const data = responses[activeStatus];
-    const hasSchema = data.schema && Array.isArray(data.schema) && data.schema.length > 0;
-    const hasExample = data.responseExample !== null && data.responseExample !== undefined;
-    const hasContentType = data.contentType && data.contentType !== 'application/json';
+        if (!activeStatus || !responses?.[activeStatus]) {
+            setActiveStatus(statusCodes[0]);
+        }
+    }, [statusCodes, responses, activeStatus]);
+
+    const data = responses && activeStatus ? responses[activeStatus] : null;
+    const hasSchema = Boolean(data?.schema && Array.isArray(data.schema) && data.schema.length > 0);
+    const hasExample = data?.responseExample !== null && data?.responseExample !== undefined;
+    const hasContentType = Boolean(data?.contentType && data.contentType !== 'application/json');
+
+    // Every hook stays above the early return below, including this one.
+    React.useEffect(() => {
+        setHtmlPreview(false);
+        if (hasContentType && !hasExample) return; // Non-JSON with no body — no tabs
+        if (!hasSchema && hasExample) setActiveTab('example');
+        if (hasSchema && !hasExample) setActiveTab('schema');
+        if (!hasSchema && !hasExample) setActiveTab('schema');
+    }, [activeStatus, hasSchema, hasExample, hasContentType]);
+
+    if (!data) return null;
 
     // Detect if the example string is HTML
     const exampleStr = hasExample && typeof data.responseExample === 'string' ? data.responseExample : null;
@@ -36,15 +62,6 @@ export default function RouteResponses({ responses }) {
             }
         } catch { /* cross-origin sandbox */ }
     };
-
-    // Default to 'example' tab if schema doesn't exist but example does, or auto-switch if navigating
-    React.useEffect(() => {
-        setHtmlPreview(false);
-        if (hasContentType && !hasExample) return; // Non-JSON with no body — no tabs
-        if (!hasSchema && hasExample) setActiveTab('example');
-        if (hasSchema && !hasExample) setActiveTab('schema');
-        if (!hasSchema && !hasExample) setActiveTab('schema');
-    }, [activeStatus, hasSchema, hasExample, hasContentType]);
 
     // Content type display icons
     const contentTypeIcons = {
