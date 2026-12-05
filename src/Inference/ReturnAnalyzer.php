@@ -295,7 +295,7 @@ class ReturnAnalyzer
         if ($shape !== null && $shape->isKnown()) {
             return new ReturnFact(
                 kind: $this->kindFor($expr),
-                shape: $shape,
+                shape: $this->wrappedShape($expr, $variables, $shape),
                 code: null,
                 contentType: 'application/json',
                 confidence: Confidence::Resolved,
@@ -402,6 +402,69 @@ class ReturnAnalyzer
         }
 
         return null;
+    }
+
+    /**
+     * Laravel wraps a JsonResource on the way out, in the key JsonResource::$wrap
+     * names (data by default), and a resource that sets $wrap = null stays flat.
+     * A collection or a paginator is already documented with its data key.
+     */
+    protected function wrappedShape(Node $expr, array $variables, Shape $shape): Shape
+    {
+        $class = $this->returnedResourceClass($expr, $variables);
+        if ($class === null) {
+            return $shape;
+        }
+
+        $key = $this->wrapKey($class);
+
+        return $key === null ? $shape : Shape::object([$key => $shape]);
+    }
+
+    /** The JsonResource class a bare return hands to Laravel, when it hands one. */
+    protected function returnedResourceClass(Node $expr, array $variables): ?string
+    {
+        if ($expr instanceof Expr\New_) {
+            $class = AstValue::className($expr->class);
+
+            return $class !== null && $this->isResource($class) ? $class : null;
+        }
+
+        if ($expr instanceof Expr\StaticCall && $expr->class instanceof Node\Name && $expr->name instanceof Node\Identifier) {
+            $class = AstValue::className($expr->class);
+            $name = strtolower($expr->name->toString());
+
+            if ($class !== null && $this->isResource($class) && in_array($name, ['make', 'toarray'], true)) {
+                return $class;
+            }
+        }
+
+        if ($expr instanceof Expr\Variable && is_string($expr->name)) {
+            $variable = $variables[$expr->name] ?? null;
+
+            if (($variable['kind'] ?? null) === 'resource') {
+                return $variable['class'] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /** The key Laravel wraps the resource in, or null when the resource sets $wrap = null. */
+    protected function wrapKey(string $class): ?string
+    {
+        try {
+            $reflection = new \ReflectionClass($class);
+            if (! $reflection->hasProperty('wrap')) {
+                return 'data';
+            }
+
+            $wrap = $reflection->getStaticPropertyValue('wrap');
+        } catch (\ReflectionException) {
+            return 'data';
+        }
+
+        return is_string($wrap) ? $wrap : null;
     }
 
     protected function shapeForClass(string $kind, ?string $class, string $pagination): ?Shape

@@ -218,7 +218,7 @@ it('rule: a docblock @papyrus-status overrides the inferred code', function () {
 
 it('rule: a resource shape resolves through casts and the migration', function () {
     $result = ($this->infer)('resourceShape');
-    $shape = $result['responses']->success()->shape;
+    $shape = $result['responses']->success()->shape->properties['data'];
 
     expect($shape->properties)->toHaveKeys(['id', 'title', 'status', 'views', 'author', 'internal'])
         ->and($shape->properties['status']->enum)->toBe(['draft', 'published', 'archived'])
@@ -226,6 +226,22 @@ it('rule: a resource shape resolves through casts and the migration', function (
         ->and($shape->properties['author']->optional)->toBeTrue()
         ->and($shape->properties['author']->condition)->toContain('whenLoaded')
         ->and($shape->properties['internal']->optional)->toBeTrue();
+});
+
+it('rule: a single resource is documented under the data key Laravel wraps it in', function () {
+    $shape = ($this->infer)('resourceShape')['responses']->success()->shape;
+
+    expect($shape->properties)->toHaveKey('data')
+        ->and($shape->properties['data']->ref)->toBe('FixturePostResource')
+        ->and($shape->properties['data']->toJsonSchema())->toBe(['$ref' => '#/components/schemas/FixturePostResource'])
+        ->and($shape->toJsonSchema()['required'])->toBe(['data']);
+});
+
+it('rule: a resource that sets $wrap = null stays flat', function () {
+    $shape = ($this->infer)('flatResourceShape')['responses']->success()->shape;
+
+    expect($shape->properties)->not->toHaveKey('data')
+        ->and($shape->properties)->toHaveKeys(['id', 'title', 'status', 'views', 'author', 'internal']);
 });
 
 it('rule: migration columns give type and nullability', function () {

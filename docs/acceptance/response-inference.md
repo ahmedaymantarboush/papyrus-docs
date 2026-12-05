@@ -149,37 +149,51 @@ and the 202:
 
 The override tag is `@papyrus-status 202`. It beats the inferred 200 without deleting it, and because the docblock names a status but no body, the export says so instead of inventing a shape.
 
-## 6. The shape comes from the model and the migration, and conditional fields say so
+## 6. A single resource is documented under the data key, and its shape comes from the model and the migration
 
-![Show a user, 200 schema with optional and conditional fields](images/06-users-show-shape-optional-fields.png)
+![Show a user, 200 schema wrapped in data with optional and conditional fields](images/06-users-show-shape-optional-fields.png)
 
-The schema table shows `id NUMBER`, `name TEXT`, `email TEXT`, `is_admin BOOLEAN` as required, `nickname TEXT nullable` with the description "Only when whenHas('nickname')", and `settings ARRAY` with "Only when when($this->is_admin)".
+The schema table shows `data OBJECT` as required, and inside it `id NUMBER`, `name TEXT`, `email TEXT`, `is_admin BOOLEAN` as required, `nickname TEXT nullable` with the description "Only when whenHas('nickname')", and `settings ARRAY` with "Only when when($this->is_admin)".
 
-Exported OpenAPI:
+The `data` row is the wrapper, not a field of the resource: Laravel answers a controller that returns `new UserResource($user)` with the resource under `JsonResource::$wrap`, which defaults to `data`, so the documented body has that key. A resource that sets `$wrap = null` is documented flat instead; tests cover both cases.
+
+Exported OpenAPI, the 200 response body:
 
 ```json
 "200": {
   "content": {
     "application/json": {
-      "schema": { "$ref": "#/components/schemas/UserResource" }
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": { "$ref": "#/components/schemas/UserResource" }
+        },
+        "required": ["data"]
+      }
     }
   }
 }
 ```
+
+and the `UserResource` component that `data` points at:
 
 ```json
 "required": ["id", "name", "email", "is_admin", "created_at"]
 ```
 
 ```json
-"nickname": { "type": "string", "description": "Only when whenHas('nickname')" }
+"nickname": { "type": "string", "nullable": true, "description": "Only when whenHas('nickname')" }
 ```
 
 ```json
-"posts": { "type": "array", "items": { "$ref": "#/components/schemas/PostResource" } }
+"posts": {
+  "type": "array",
+  "items": { "$ref": "#/components/schemas/PostResource" },
+  "description": "Only when whenLoaded('posts')"
+}
 ```
 
-The types come from the migration columns and the model casts, the required list is the set of unconditional fields, and every conditional field carries the condition that gates it. `id` is an integer because the migration's `$table->id()` is read as an implicit column, and `created_at` is there for the same reason.
+The types come from the migration columns and the model casts, the required list is the set of unconditional fields, and every conditional field carries the condition that gates it. `id` is an integer because the migration's `$table->id()` is read as an implicit column, and `created_at` is there for the same reason. `nickname` is nullable because the migration column is.
 
 ## What this evidence cannot show
 

@@ -81,4 +81,9 @@ class RuleController
     {
         return new FixturePostResource(FixturePost::first());
     }
+
+    public function flatResourceShape()
+    {
+        return new FixtureFlatPostResource(FixturePost::first());
+    }
 }

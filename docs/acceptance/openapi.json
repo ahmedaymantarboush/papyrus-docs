@@ -127,34 +127,44 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/OrderResource"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/OrderResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 },
                                 "example": {
-                                    "id": 0,
-                                    "reference": "string",
-                                    "amount": 0,
-                                    "status": "pending",
-                                    "user": {
+                                    "data": {
                                         "id": 0,
-                                        "name": "string",
-                                        "email": "string",
-                                        "nickname": "string",
-                                        "is_admin": false,
-                                        "settings": [
-                                            null
-                                        ],
-                                        "posts": [
-                                            {
-                                                "id": 0,
-                                                "title": "string",
-                                                "body": "string",
-                                                "status": "draft",
-                                                "views": 0,
-                                                "published_at": "string",
-                                                "author": null
-                                            }
-                                        ],
-                                        "created_at": "string"
+                                        "reference": "string",
+                                        "amount": 0,
+                                        "status": "pending",
+                                        "user": {
+                                            "id": 0,
+                                            "name": "string",
+                                            "email": "string",
+                                            "nickname": "string",
+                                            "is_admin": false,
+                                            "settings": [
+                                                null
+                                            ],
+                                            "posts": [
+                                                {
+                                                    "id": 0,
+                                                    "title": "string",
+                                                    "body": "string",
+                                                    "status": "draft",
+                                                    "views": 0,
+                                                    "published_at": "string",
+                                                    "author": null
+                                                }
+                                            ],
+                                            "created_at": "string"
+                                        }
                                     }
                                 }
                             }
@@ -495,28 +505,38 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PostResource"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PostResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 },
                                 "example": {
-                                    "id": 0,
-                                    "title": "string",
-                                    "body": "string",
-                                    "status": "draft",
-                                    "views": 0,
-                                    "published_at": "string",
-                                    "author": {
+                                    "data": {
                                         "id": 0,
-                                        "name": "string",
-                                        "email": "string",
-                                        "nickname": "string",
-                                        "is_admin": false,
-                                        "settings": [
-                                            null
-                                        ],
-                                        "posts": [
-                                            null
-                                        ],
-                                        "created_at": "string"
+                                        "title": "string",
+                                        "body": "string",
+                                        "status": "draft",
+                                        "views": 0,
+                                        "published_at": "string",
+                                        "author": {
+                                            "id": 0,
+                                            "name": "string",
+                                            "email": "string",
+                                            "nickname": "string",
+                                            "is_admin": false,
+                                            "settings": [
+                                                null
+                                            ],
+                                            "posts": [
+                                                null
+                                            ],
+                                            "created_at": "string"
+                                        }
                                     }
                                 }
                             }
@@ -649,28 +669,38 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PostResource"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PostResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 },
                                 "example": {
-                                    "id": 0,
-                                    "title": "string",
-                                    "body": "string",
-                                    "status": "draft",
-                                    "views": 0,
-                                    "published_at": "string",
-                                    "author": {
+                                    "data": {
                                         "id": 0,
-                                        "name": "string",
-                                        "email": "string",
-                                        "nickname": "string",
-                                        "is_admin": false,
-                                        "settings": [
-                                            null
-                                        ],
-                                        "posts": [
-                                            null
-                                        ],
-                                        "created_at": "string"
+                                        "title": "string",
+                                        "body": "string",
+                                        "status": "draft",
+                                        "views": 0,
+                                        "published_at": "string",
+                                        "author": {
+                                            "id": 0,
+                                            "name": "string",
+                                            "email": "string",
+                                            "nickname": "string",
+                                            "is_admin": false,
+                                            "settings": [
+                                                null
+                                            ],
+                                            "posts": [
+                                                null
+                                            ],
+                                            "created_at": "string"
+                                        }
                                     }
                                 }
                             }
@@ -1186,29 +1216,39 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/UserResource"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 },
                                 "example": {
-                                    "id": 0,
-                                    "name": "string",
-                                    "email": "string",
-                                    "nickname": "string",
-                                    "is_admin": false,
-                                    "settings": [
-                                        null
-                                    ],
-                                    "posts": [
-                                        {
-                                            "id": 0,
-                                            "title": "string",
-                                            "body": "string",
-                                            "status": "draft",
-                                            "views": 0,
-                                            "published_at": "string",
-                                            "author": null
-                                        }
-                                    ],
-                                    "created_at": "string"
+                                    "data": {
+                                        "id": 0,
+                                        "name": "string",
+                                        "email": "string",
+                                        "nickname": "string",
+                                        "is_admin": false,
+                                        "settings": [
+                                            null
+                                        ],
+                                        "posts": [
+                                            {
+                                                "id": 0,
+                                                "title": "string",
+                                                "body": "string",
+                                                "status": "draft",
+                                                "views": 0,
+                                                "published_at": "string",
+                                                "author": null
+                                            }
+                                        ],
+                                        "created_at": "string"
+                                    }
                                 }
                             }
                         },
@@ -1261,29 +1301,39 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/UserResource"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 },
                                 "example": {
-                                    "id": 0,
-                                    "name": "string",
-                                    "email": "string",
-                                    "nickname": "string",
-                                    "is_admin": false,
-                                    "settings": [
-                                        null
-                                    ],
-                                    "posts": [
-                                        {
-                                            "id": 0,
-                                            "title": "string",
-                                            "body": "string",
-                                            "status": "draft",
-                                            "views": 0,
-                                            "published_at": "string",
-                                            "author": null
-                                        }
-                                    ],
-                                    "created_at": "string"
+                                    "data": {
+                                        "id": 0,
+                                        "name": "string",
+                                        "email": "string",
+                                        "nickname": "string",
+                                        "is_admin": false,
+                                        "settings": [
+                                            null
+                                        ],
+                                        "posts": [
+                                            {
+                                                "id": 0,
+                                                "title": "string",
+                                                "body": "string",
+                                                "status": "draft",
+                                                "views": 0,
+                                                "published_at": "string",
+                                                "author": null
+                                            }
+                                        ],
+                                        "created_at": "string"
+                                    }
                                 }
                             }
                         },
@@ -1556,6 +1606,7 @@
                     },
                     "nickname": {
                         "type": "string",
+                        "nullable": true,
                         "description": "Only when whenHas('nickname')"
                     },
                     "is_admin": {
@@ -1599,7 +1650,8 @@
                         "type": "string"
                     },
                     "body": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "status": {
                         "type": "string",
