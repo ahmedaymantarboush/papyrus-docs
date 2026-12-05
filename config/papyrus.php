@@ -54,6 +54,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Scan Cache
+    |--------------------------------------------------------------------------
+    |
+    | The scan result can be cached on disk so the docs UI and the exporters do
+    | not re-parse every controller on every request. The cache is ignored as
+    | soon as any file the scan reads changes. Build it with `php artisan
+    | papyrus:cache`, drop it with `papyrus:cache --clear`, or set enabled to
+    | false to always scan.
+    |
+    */
+
+    'cache' => [
+        'enabled' => env('PAPYRUS_CACHE', true),
+        'path'    => env('PAPYRUS_CACHE_PATH'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | URL Path
     |--------------------------------------------------------------------------
     |

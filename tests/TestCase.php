@@ -25,5 +25,9 @@ class TestCase extends Orchestra
         config()->set('app.env', 'testing');
         config()->set('database.default', 'testing');
         config()->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
+
+        // Scans in tests must reflect the test's own fixtures, never a cache
+        // left behind by an earlier test.
+        config()->set('papyrus.cache.enabled', false);
     }
 }

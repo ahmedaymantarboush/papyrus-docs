@@ -51,6 +51,7 @@ class PapyrusServiceProvider extends ServiceProvider
             $this->commands([
                 Console\Commands\PapyrusInstallCommand::class,
                 Console\Commands\PapyrusExportCommand::class,
+                Console\Commands\PapyrusCacheCommand::class,
             ]);
         }
     }

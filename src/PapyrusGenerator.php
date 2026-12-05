@@ -509,8 +509,17 @@ class PapyrusGenerator
      *
      * @return \Illuminate\Support\Collection
      */
-    public function scan()
+    public function scan(bool $fresh = false)
     {
+        if (! $fresh && ($cached = app(\AhmedTarboush\PapyrusDocs\Support\ScanCache::class)->read()) !== null) {
+            // The cache holds JSON, so rebuild the same shape a fresh scan
+            // returns: a collection of groups whose routes are objects.
+            return collect($cached)->map(fn ($group) => [
+                'name'   => $group['name'] ?? '',
+                'routes' => array_map(fn ($route) => (object) $route, $group['routes'] ?? []),
+            ])->values();
+        }
+
         $prefix          = config('papyrus.only_route_uri_start_with', '');
         $hidePatterns    = config('papyrus.hide_matching', []);
         $visiblePatterns = config('papyrus.visible_matching', []);
@@ -565,7 +574,12 @@ class PapyrusGenerator
             return true;
         })->values();
 
-        return $this->groupRoutes($routes);
+        $grouped = $this->groupRoutes($routes);
+
+        // Keep the cache in step with what the app just served.
+        app(\AhmedTarboush\PapyrusDocs\Support\ScanCache::class)->write($grouped->toArray());
+
+        return $grouped;
     }
 
     /**
